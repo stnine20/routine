@@ -223,7 +223,13 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:12px 0 18px}d
 .opts [aria-pressed=true]{background:var(--c2);color:var(--c1)}
 .row{display:flex;gap:8px}.row .btn{flex:1}
 .dd{display:flex;justify-content:space-between;align-items:center;text-align:left}
-@media(max-width:699px){#pop{left:0!important;right:0;top:auto!important;bottom:0;width:auto;max-height:calc(var(--vh,100vh)*.78);padding-bottom:calc(14px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0}}
+@media(max-width:699px){/* 휴대폰: 자판이 아래를 덮으므로 창은 위쪽에 붙이고, 자판 위로 보이는 만큼만 차지하게 */
+#pop{left:8px!important;right:8px;top:calc(var(--vt,0px) + env(safe-area-inset-top) + 8px)!important;width:auto;max-height:calc(var(--vh,100vh) - env(safe-area-inset-top) - 16px)}
+#shade{position:fixed;inset:-50vh 0;z-index:4;background:#2b2b3355;touch-action:none}}
+#pop{overflow-y:auto;overscroll-behavior:contain}#pop>*{flex-shrink:0}#pop>.opts{flex-shrink:1}.opts{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#eo{margin-top:6px;max-height:max(130px,min(340px,calc(var(--vh,100vh) - env(safe-area-inset-top) - 240px)))}
+/* 카테고리를 고르는 동안에는 다른 칸을 접어서 목록을 넓게 */
+#pop.pick>:not(.ph,#ec,#edd){display:none}
 #toast{position:fixed;z-index:70;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 32px);background:var(--ink);color:#fff;border-radius:16px;padding:12px 18px}
 #toast button{border:0;background:none;color:#ffd54a;min-height:32px;flex:none}
 @media print{@page{size:A4 landscape;margin:8mm}.tabs,.nav .btn,.add,#pop,#toast{display:none!important}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
@@ -244,6 +250,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:12px 0 18px}d
 <button class="btn main" id="lgo">로그인</button>
 <p class="lk"><a href="https://stnine20.github.io/chaekchek/">회원가입 · 아이디 찾기 · 비밀번호 찾기는 책첵에서</a></p>
 </form></div>
+<div id="shade" hidden></div>
 <div id="pop" role="dialog" hidden></div>
 <div id="toast" role="status" hidden><span></span><button hidden>되돌리기</button></div>
 
@@ -596,7 +603,8 @@ function openPop(anchor, p) {
   const r = anchor.getBoundingClientRect();
   pop = p;
   const el = $('pop');
-  el.hidden = false;
+  el.hidden = $('shade').hidden = false;
+  el.classList.remove('pick');
   el.setAttribute('aria-label', p.title);
   el.innerHTML = `<div class="ph jua"><span>${esc(p.title)}</span><button class="btn" id="px" aria-label="닫기">×</button></div>` + p.body;
   $('px').onclick = closePop;
@@ -610,7 +618,7 @@ function openPop(anchor, p) {
 function closePop() {
   if (!pop) return;
   const back = pop.back; pop = null;
-  $('pop').hidden = true;
+  $('pop').hidden = $('shade').hidden = true;
   draw();
   $(back)?.focus({preventScroll: true});
 }
@@ -663,14 +671,14 @@ function openEdit(btn, id, first) {   // id가 없으면 새 과목
   let cat = id ? (where(it)[0] ? where(it).join('|') : '') : (opt.find(o => o.v.split('|')[0] === first) || opt[0])?.v || '';
   openPop(btn, {
     back: btn.id, title: id ? '과목 고치기' : '과목 추가',
-    body: `<input class="in" id="en" maxlength="30" autocomplete="off" aria-label="과목 이름" placeholder="과목이나 책 이름"><button class="in dd" id="ec" aria-expanded="false"><span></span>▾</button><div id="edd" hidden><input class="in" id="eq" autocomplete="off" placeholder="카테고리 찾기" aria-label="카테고리 찾기"><div class="opts" id="eo" style="margin-top:6px;max-height:190px"></div></div><label class="fld">몇 권짜리 (정하면 완북 탭에 나와요)<input class="in" id="ev" type="number" inputmode="numeric" min="0" max="60" placeholder="예: 4"></label><div class="row">${id ? '<button class="btn" id="ex">삭제</button>' : ''}<button class="btn main" id="es">${id ? '저장' : '추가'}</button></div>`,
+    body: `<input class="in" id="en" maxlength="30" autocomplete="off" aria-label="과목 이름" placeholder="과목이나 책 이름"><button class="in dd" id="ec" aria-expanded="false"><span></span>▾</button><div id="edd" hidden><input class="in" id="eq" autocomplete="off" placeholder="카테고리 찾기" aria-label="카테고리 찾기"><div class="opts" id="eo"></div></div><label class="fld">몇 권짜리 (정하면 완북 탭에 나와요)<input class="in" id="ev" type="number" inputmode="numeric" min="0" max="60" placeholder="예: 4"></label><div class="row">${id ? '<button class="btn" id="ex">삭제</button>' : ''}<button class="btn main" id="es">${id ? '저장' : '추가'}</button></div>`,
     init() {
       $('en').value = it.name; $('ev').value = volsOf(it) || '';
       const label = () => $('ec').firstChild.textContent = opt.find(o => o.v === cat)?.name || (id ? slotName(it) : '카테고리 고르기');
-      const show = v => { $('edd').hidden = !v; $('ec').setAttribute('aria-expanded', v); };
+      const show = v => { $('edd').hidden = !v; $('ec').setAttribute('aria-expanded', v); $('pop').classList.toggle('pick', v); };
       const opts = () => $('eo').innerHTML = opt.filter(o => hit(o.name, $('eq').value)).map(o => `<button class="c${o.color}" data-c="${esc(o.v)}" aria-pressed="${o.v === cat}">${esc(o.name)}</button>`).join('') || '<p>찾는 카테고리가 없어요.</p>';
       label();
-      $('ec').onclick = () => { show($('edd').hidden); $('eq').value = ''; opts(); if (!$('edd').hidden) $('eq').focus(); };
+      $('ec').onclick = () => { show($('edd').hidden); $('eq').value = ''; opts(); if (!$('edd').hidden && matchMedia('(pointer:fine)').matches) $('eq').focus(); $('pop').scrollTop = 0; const r = $('pop').getBoundingClientRect(); if (r.bottom > innerHeight - 8) $('pop').style.top = Math.max(8, innerHeight - r.height - 8) + 'px'; };
       $('eq').oninput = opts;
       $('eo').onclick = e => { const b = e.target.closest('button'); if (b) { cat = b.dataset.c; label(); show(false); } };
       const save = () => {
@@ -778,7 +786,7 @@ document.addEventListener('visibilitychange', () => {   // 다음 날·다음 �
 
 /* ---------- 휴대폰 자판이 올라오면 창도 같이 올리기 ---------- */
 const vv = window.visualViewport;
-const fit = () => { if (!vv) return; $('pop').style.bottom = innerWidth < 700 ? Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px' : ''; document.documentElement.style.setProperty('--vh', vv.height + 'px'); };
+const fit = () => { if (!vv) return; const st = document.documentElement.style; st.setProperty('--vh', vv.height + 'px'); st.setProperty('--vt', Math.max(0, vv.offsetTop) + 'px'); };
 vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit); fit();
 
 /* ---------- 로그인 ---------- */
