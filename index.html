@@ -106,7 +106,6 @@ tbody th{font-size:19px}
 th small{display:block;font:14px/1.35 "Gowun Dodum",sans-serif}
 th .cnt{display:flex;justify-content:center;align-items:center;gap:4px;height:30px;font-family:Jua,sans-serif}
 th .cnt:empty{display:none}
-th .cnt svg{width:26px;height:30px;animation:pop .35s ease-out both}
 th.now{outline:3px solid var(--pink);outline-offset:-1px}
 td{vertical-align:top;padding:7px;height:190px;border-radius:20px;background:var(--e);cursor:pointer}
 td.now{outline:3px dashed #ffb0c8;outline-offset:-2px}
@@ -513,7 +512,7 @@ function drawWeek() {
     for (const [p] of PARTS) for (const id of listOf(p + i)) { n++; if (done(p + i, id)) y++; }
     all += n; ok += y;
     const cls = ['d' + i, key(dt) === today && 'now'].filter(Boolean).join(' ');
-    return `<th scope="col" class="${cls}" style="--r:1;--c:${i + 2}">${d}<small>${dt.getMonth() + 1}/${dt.getDate()}</small><small class="cnt">${n && y === n ? '<svg role="img" aria-label="다 했어요"><use href="#face"/></svg>' : ''}${n ? y + '/' + n : ''}</small></th>`;
+    return `<th scope="col" class="${cls}" style="--r:1;--c:${i + 2}">${d}<small>${dt.getMonth() + 1}/${dt.getDate()}</small><small class="cnt">${n ? y + '/' + n : ''}</small></th>`;
   }).join('');
   document.querySelector('thead').innerHTML = `<tr><th style="--r:1;--c:1"></th>${heads}</tr>`;
   html(document.querySelector('tbody'), PARTS.map(([p, name], r) => `<tr><th scope="row" style="--r:${r + 2};--c:1">${name}</th>` + DAYS.map((d, i) => {
@@ -1189,7 +1188,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden || di
 addEventListener('online', sync);
 setInterval(() => { if (!document.hidden && !pop) sync(); }, 60000);
 /* 새 버전이 올라오면 알아서 새로 엶. 창이 열려 있거나 저장 중이면 미루고, 버전마다 한 번만 */
-const VER = 'routine-v21';
+const VER = 'routine-v22';
 async function fresh() {
   if (document.hidden || pop || dirty || busy) return;
   try {
