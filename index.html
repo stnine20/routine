@@ -324,7 +324,7 @@ let dirty = false, busy = false, timer = 0;
 const ready = () => !!me;
 
 function unpack() {
-  S = blank();
+  S = blank(); places = null;
   for (const p in F) { const [c, id, f] = p.split('/'); if (S[c]) (S[c][id] ??= {})[f] = F[p][0]; }
 }
 function mergeIn(o) {
@@ -390,8 +390,19 @@ function regular(cell, w) {
   return out;
 }
 const special = (cell, w) => { const o = S.weeks[w]?.['only_' + cell]; return Array.isArray(o) ? o : null; };
+/* 과목 탭과 같은 순서: 카테고리 → 세부 항목 → 추가한 순서. 분류 없음은 맨 뒤 */
+let places = null;   // unpack 때마다 다시 계산
+function placeOf(id) {
+  if (!places) {
+    places = {};
+    const all = cats(), rank = byAt(all).map(([c]) => c);
+    for (const i in S.items) { const [c, sub] = where(S.items[i]); places[i] = c ? rank.indexOf(c) * 100 + (sub ? all[c].subs.indexOf(sub) : 99) : 1e6; }
+  }
+  return places[id] ?? 1e6;
+}
+const inOrder = l => [...l].sort((a, b) => placeOf(a) - placeOf(b) || (S.items[a].at || 0) - (S.items[b].at || 0));
 const ended = (id, cell, w) => { const u = S.items[id]?.until; return !!u && key(plus(w, +cell[2])) > u; };
-const listOf = (cell, w = week) => (special(cell, w) || regular(cell, w)).filter(id => S.items[id] && !ended(id, cell, w));
+const listOf = (cell, w = week) => inOrder((special(cell, w) || regular(cell, w)).filter(id => S.items[id] && !ended(id, cell, w)));
 const done = (cell, id, w = week) => S.weeks[w]?.[cell + '_' + id] === true;
 /* 과목의 cat은 '카테고리|세부' 한 줄 (예: math|연산) */
 function cats() {
@@ -509,7 +520,7 @@ function dayItems(k) {
   return PARTS.flatMap(([p, part]) => {
     const c = p + i, l = [...listOf(c, w)];
     for (const f in S.weeks[w] || {}) if (f.startsWith(c + '_') && S.weeks[w][f] === true) { const id = f.slice(c.length + 1); if (S.items[id] && !l.includes(id)) l.push(id); }
-    return l.map(id => ({id, cell: c, part, w, ok: done(c, id, w)}));
+    return inOrder(l).map(id => ({id, cell: c, part, w, ok: done(c, id, w)}));
   });
 }
 function finished() {   // 날짜별로 완북한 권
@@ -541,7 +552,7 @@ function drawMonth() {
     }).join('') || '<p class="none">이날은 넣은 과목이 없어요.</p>') +
       (fin[sel] || []).map(b => `<p class="fb jua c${colorOf(S.items[b.id])}"><i></i>${esc(S.items[b.id].name)} ${esc(b.v)}권 완북!</p>`).join(''));
   }
-  const bars = Object.entries(count).sort((a, b) => b[1] - a[1] || (S.items[a[0]].at || 0) - (S.items[b[0]].at || 0)), top = bars[0]?.[1] || 1;
+  const bars = inOrder(Object.keys(count)).map(id => [id, count[id]]), top = Math.max(1, ...Object.values(count));
   $('bt').textContent = `${m}월에 몇 번 했을까요?`;
   $('bars').innerHTML = bars.map(([id, c]) => `<div class="br c${colorOf(S.items[id])}"><span>${esc(S.items[id].name)}</span><div><i style="width:${c / top * 100}%"></i></div><b>${c}번</b></div>`).join('') || '<p class="none">이달에 체크한 과목이 아직 없어요.</p>';
 }
@@ -572,10 +583,8 @@ function drawBooks() {
   $('sg1').textContent = '예정 워크북' + (nw ? ` ${nw}` : '');
   $('books').hidden = !!bookTab; $('wishes').hidden = !bookTab;
   if (bookTab) return drawWish();
-  /* 과목 탭과 같은 순서: 카테고리 → 세부 항목 → 추가한 순서. 분류 없음은 맨 뒤 */
-  const all = cats(), rank = byAt(all).map(([id]) => id);
-  const place = x => { const [c, sub] = where(x); return c ? rank.indexOf(c) * 100 + (sub ? all[c].subs.indexOf(sub) : 99) : 1e6; };
-  const l = active().filter(([, x]) => all[where(x)[0]]?.wb || volsOf(x)).sort((a, b) => place(a[1]) - place(b[1]));
+  const all = cats();
+  const l = active().filter(([, x]) => all[where(x)[0]]?.wb || volsOf(x)).sort((a, b) => placeOf(a[0]) - placeOf(b[0]));
   html($('books'), l.map(([id, x]) => {
     const n = volsOf(x), now = nowVol(x), next = nextVol(x), I = esc(id);
     let fin = 0;
@@ -1113,7 +1122,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden || di
 addEventListener('online', sync);
 setInterval(() => { if (!document.hidden && !pop) sync(); }, 60000);
 /* 새 버전이 올라오면 알아서 새로 엶. 창이 열려 있거나 저장 중이면 미루고, 버전마다 한 번만 */
-const VER = 'routine-v13';
+const VER = 'routine-v14';
 async function fresh() {
   if (document.hidden || pop || dirty || busy) return;
   try {
