@@ -132,7 +132,7 @@ td{height:auto}.it{flex-direction:row;text-align:left;font-size:15px;gap:4px;pad
 </style>
 <style>
 
-.btn:disabled{opacity:.35;cursor:default}#sum[hidden],#pl[hidden]{display:none}.ow{margin:0 0 6px;text-align:center;font-size:13px;color:#a62b5c}.wb{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}#pl .btn{font-size:16px}
+.dy:disabled{color:#8d92a1;cursor:default}.btn:disabled{opacity:.35;cursor:default}#sum[hidden],#pl[hidden]{display:none}.ow{margin:0 0 6px;text-align:center;font-size:13px;color:#a62b5c}.wb{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}#pl .btn{font-size:16px}
 #pl{padding:6px 6px 2px}
 </style>
 <main id="week" hidden>
@@ -570,14 +570,13 @@ function finished() {   // 날짜별로 완북한 권
 function drawMonth() {
   const [y, m] = mon.split('-').map(Number), n = new Date(y, m, 0).getDate(), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
   const today = key(new Date()), fin = finished(), count = {};
-  let full = 0, vols = 0, h = DAYS.map((d, i) => `<span class="jua d${i}">${d}</span>`).join('') + '<div></div>'.repeat(START > mon + '-01' ? 0 : lead);
+  let full = 0, vols = 0, h = DAYS.map((d, i) => `<span class="jua d${i}">${d}</span>`).join('') + '<div></div>'.repeat(lead);
   for (let d = 1; d <= n; d++) {
-    if (`${mon}-${pad(d)}` < START) continue;   // 시작 전 주는 줄째로 안 보여 줌(START는 월요일)
-    const k = `${mon}-${pad(d)}`, l = dayItems(k), ok = l.filter(x => x.ok).length, all = l.length && ok === l.length, books = fin[k] || [];
+    const k = `${mon}-${pad(d)}`, l = dayItems(k), ok = l.filter(x => x.ok).length, all = l.length && ok === l.length, books = k < START ? [] : fin[k] || [];
     for (const x of l) if (x.ok) count[x.id] = (count[x.id] || 0) + 1;
     if (all) full++;
     vols += books.length;
-    h += `<button class="dy${all ? ' all' : ok ? ' some' : ''}${k === today ? ' now' : ''}" id="d_${k}" data-k="${k}" aria-pressed="${k === sel}" aria-label="${m}월 ${d}일, ${l.length}개 중 ${ok}개 했어요${books.length ? `, 완북 ${books.length}권` : ''}">${d}${books.length ? `<i class="c${colorOf(S.items[books[0].id])}"></i>` : ''}${all ? '<svg aria-hidden="true"><use href="#face"/></svg>' : ok ? `<b>${ok}/${l.length}</b>` : ''}</button>`;
+    h += `<button${k < START ? ' disabled' : ''} class="dy${all ? ' all' : ok ? ' some' : ''}${k === today ? ' now' : ''}" id="d_${k}" data-k="${k}" aria-pressed="${k === sel}" aria-label="${m}월 ${d}일, ${l.length}개 중 ${ok}개 했어요${books.length ? `, 완북 ${books.length}권` : ''}">${d}${books.length ? `<i class="c${colorOf(S.items[books[0].id])}"></i>` : ''}${all ? '<svg aria-hidden="true"><use href="#face"/></svg>' : ok ? `<b>${ok}/${l.length}</b>` : ''}</button>`;
   }
   $('mp').disabled = mon <= START.slice(0, 7);
   $('mt').textContent = `${y}년 ${m}월`;
@@ -1182,7 +1181,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden || di
 addEventListener('online', sync);
 setInterval(() => { if (!document.hidden && !pop) sync(); }, 60000);
 /* 새 버전이 올라오면 알아서 새로 엶. 창이 열려 있거나 저장 중이면 미루고, 버전마다 한 번만 */
-const VER = 'routine-v19';
+const VER = 'routine-v20';
 async function fresh() {
   if (document.hidden || pop || dirty || busy) return;
   try {
