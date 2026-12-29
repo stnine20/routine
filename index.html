@@ -1298,13 +1298,14 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden || di
 addEventListener('online', sync);
 setInterval(() => { if (!document.hidden && !pop) sync(); }, 60000);
 /* 새 버전이 올라오면 알아서 새로 엶. 창이 열려 있거나 저장 중이면 미루고, 버전마다 한 번만 */
-const VER = 'routine-v17';
+const VER = 'routine-v18';
 async function fresh() {
   if (document.hidden || pop || dirty || busy) return;
   try {
     const v = (await (await fetch('sw.js', {cache: 'no-store'})).text()).match(/routine-v\d+/)?.[0];
     if (!v || v === VER || pop || dirty || busy || sessionStorage.getItem('routine-new') === v) return;
     sessionStorage.setItem('routine-new', v);
+    await Promise.all(['./', 'index.html'].map(u => fetch(u, {cache: 'reload'})));   // 브라우저가 옛 화면을 기억하고 있어도 새로 받음
     location.reload();
   } catch {}
 }
