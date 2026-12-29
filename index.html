@@ -173,6 +173,12 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:12px 0 18px}d
 .vol.end b{background:var(--c1);color:#fff;font-size:16px;box-shadow:inset 7px 0 0 #00000022,0 3px 0 var(--c3)}
 .vol span{display:block}
 .card .go{background:var(--c1);color:#fff;box-shadow:0 4px 0 var(--c3);font-size:18px}
+.old{border:2px dashed var(--c3);border-radius:18px;background:none;min-height:44px;color:var(--c1);font-size:16px}
+.pv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;overflow-y:auto;max-height:max(130px,min(320px,calc(var(--vh,100vh) - 270px)))}
+.pv button{min-height:48px;border:2px solid var(--line);border-radius:14px;background:#fff;font-size:17px;padding:0}
+.pv button[aria-pressed=true]{background:var(--c1);border-color:var(--c1);color:#fff}
+.pv button:disabled{background:var(--c2);border-color:var(--c2);color:var(--c1);cursor:default}
+.nt{margin:0;color:var(--soft);font-size:15px}
 .fin{text-align:center;color:var(--c1);font-size:18px;margin:0;padding:8px}
 .fld{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;color:var(--soft);font-size:15px}.fld .in{color:var(--ink)}
 .it em{display:block;font:normal 13px "Gowun Dodum",sans-serif;opacity:.9}
@@ -522,6 +528,7 @@ $('dl').onclick = e => {
 };
 
 /* ---------- 완북: 권마다 시작한 날과 끝낸 날 ---------- */
+const NODATE = 'done';   // 날짜 없이 이미 완북한 권은 e_권 = 'done'
 const volsOf = x => Math.max(0, Math.min(60, x.vols | 0));
 const nowVol = x => { for (let n = 1; n <= volsOf(x); n++) if (x['s_' + n] && !x['e_' + n]) return n; return 0; };
 const nextVol = x => { for (let n = 1; n <= volsOf(x); n++) if (!x['s_' + n] && !x['e_' + n]) return n; return 0; };
@@ -534,17 +541,19 @@ function drawBooks() {
     const tiles = Array.from({length: n}, (_, i) => {
       const v = i + 1, s = x['s_' + v], e = x['e_' + v];
       if (e) fin++;
-      return `<button class="vol${e ? ' end' : s ? ' ing' : ''}" id="v_${I}_${v}" data-id="${I}" data-v="${v}" aria-label="${esc(x.name)} ${v}권 ${e ? '완북' : s ? '하는 중' : '아직 안 함'}"><b>${e ? '<svg aria-hidden="true"><use href="#face"/></svg>' : ''}${v}권</b>${s ? `<span>시작 ${short(s)}</span>` : ''}${e ? `<span>완북 ${short(e)}</span>` : s ? '' : '<span>아직</span>'}</button>`;
+      return `<button class="vol${e ? ' end' : s ? ' ing' : ''}" id="v_${I}_${v}" data-id="${I}" data-v="${v}" aria-label="${esc(x.name)} ${v}권 ${e ? '완북' : s ? '하는 중' : '아직 안 함'}"><b>${e ? '<svg aria-hidden="true"><use href="#face"/></svg>' : ''}${v}권</b>${s ? `<span>시작 ${short(s)}</span>` : ''}${e ? `<span>${e === NODATE ? '완북' : '완북 ' + short(e)}</span>` : s ? '' : '<span>아직</span>'}</button>`;
     }).join('');
     return `<section class="card c${colorOf(x)}"><div class="bh"><h2>${esc(x.name)}<small>${esc(slotName(x))}</small></h2><div class="step jua"><button id="m_${I}" data-id="${I}" data-n="-1" aria-label="한 권 줄이기">−</button><span>${n ? `${fin}/${n}권` : '0권'}</span><button id="p_${I}" data-id="${I}" data-n="1" aria-label="한 권 늘리기">+</button></div></div>` +
       (n ? `<div class="vols">${tiles}</div>` : '<p class="none" style="flex:1;margin:0">몇 권짜리인지 + 를 눌러 정해 주세요.</p>') +
-      (now ? `<button class="btn go" id="g_${I}" data-id="${I}" data-go="e_${now}">${now}권 완북!</button>` : next ? `<button class="btn go" id="g_${I}" data-id="${I}" data-go="s_${next}">${next}권 오늘 시작</button>` : n ? '<p class="fin jua">모두 완북! 참 잘했어요!</p>' : '') + '</section>';
+      (now ? `<button class="btn go" id="g_${I}" data-id="${I}" data-go="e_${now}">${now}권 완북!</button>` : next ? `<button class="btn go" id="g_${I}" data-id="${I}" data-go="s_${next}">${next}권 오늘 시작</button>` : n ? '<p class="fin jua">모두 완북! 참 잘했어요!</p>' : '') +
+      (n && (fin < n || Array.from({length: n}, (_, i) => x['e_' + (i + 1)]).includes(NODATE)) ? `<button class="old jua" id="o2_${I}" data-id="${I}" data-old="1">이미 완북한 권 표시</button>` : '') + '</section>';
   }).join('') || '<p class="none">과목 탭의 수학·영어·한글에 적은 책이 여기 나와요.</p>');
 }
 $('books').onclick = e => {
   const b = e.target.closest('button');
   if (!b) return;
   const id = b.dataset.id, x = S.items[id];
+  if (b.dataset.old) return openOld(b, id);
   if (b.dataset.v) return openVol(b, id, +b.dataset.v);
   if (b.dataset.go) {
     const f = b.dataset.go, v = f.slice(2), old = x[f] || '';
@@ -556,17 +565,46 @@ $('books').onclick = e => {
   if (+b.dataset.n < 0 && (x['s_' + (n + 1)] || x['e_' + (n + 1)])) return toast(`${n + 1}권에 적은 날짜가 있어요. 먼저 ${n + 1}권을 눌러 기록을 지워 주세요.`);
   put('items', id, {vols: n});
 };
+function openOld(btn, id) {   // 날짜를 모르는, 이미 끝낸 권 고르기
+  const x = S.items[id], n = volsOf(x), on = new Set();
+  const dated = v => x['e_' + v] && x['e_' + v] !== NODATE;
+  for (let v = 1; v <= n; v++) if (x['e_' + v] === NODATE) on.add(v);
+  const free = Array.from({length: n}, (_, i) => i + 1).filter(v => !dated(v));
+  openPop(btn, {
+    back: btn.id, title: '이미 완북한 권',
+    body: `<p class="nt">${esc(x.name)}에서 이미 끝낸 권을 모두 눌러 주세요. 날짜는 안 적어도 돼요.</p><div class="pv jua c${colorOf(x)}" id="pv"></div><div class="row"><button class="btn" id="pa"></button><button class="btn main" id="ps">저장</button></div>`,
+    init() {
+      const show = () => {
+        html($('pv'), Array.from({length: n}, (_, i) => i + 1).map(v => `<button id="pv_${v}" data-v="${v}" ${dated(v) ? 'disabled aria-label="' + v + '권, 날짜가 적혀 있어요"' : `aria-pressed="${on.has(v)}"`}>${v}권${dated(v) || on.has(v) ? ' ✓' : ''}</button>`).join(''));
+        $('pa').textContent = on.size === free.length ? '모두 빼기' : '모두 고르기';
+      };
+      show();
+      $('pv').onclick = e => { const v = +e.target.closest('button')?.dataset.v; if (v) { on.has(v) ? on.delete(v) : on.add(v); show(); } };
+      $('pa').onclick = () => { if (on.size === free.length) on.clear(); else free.forEach(v => on.add(v)); show(); };
+      $('ps').onclick = () => {
+        const d = {}, old = {};
+        for (const v of free) { const f = 'e_' + v, was = x[f] || '', now = on.has(v) ? NODATE : ''; if (was !== now) { d[f] = now; old[f] = was; } }
+        closePop();
+        if (!Object.keys(d).length) return;
+        put('items', id, d);
+        toast(on.size ? `${x.name} ${on.size}권을 완북으로 표시했어요!` : '표시를 지웠어요.', () => put('items', id, old));
+      };
+    },
+    draw() {}
+  });
+}
 function openVol(btn, id, v) {
   const x = S.items[id];
   openPop(btn, {
     back: btn.id, title: `${x.name} ${v}권`,
-    body: '<label class="fld">시작한 날<input class="in" type="date" id="vs"></label><label class="fld">완북한 날<input class="in" type="date" id="ve"></label><div class="row"><button class="btn" id="vx">기록 지우기</button><button class="btn main" id="vo">저장</button></div>',
+    body: `<label class="fld">시작한 날<input class="in" type="date" id="vs"></label><label class="fld">완북한 날<input class="in" type="date" id="ve"></label>${x['e_' + v] === NODATE ? '<p class="nt">날짜 없이 완북으로 표시돼 있어요.</p>' : x['e_' + v] ? '' : '<button class="add" id="vn" style="flex:none">날짜 없이 완북</button>'}<div class="row"><button class="btn" id="vx">기록 지우기</button><button class="btn main" id="vo">저장</button></div>`,
     init() {
-      $('vs').value = x['s_' + v] || ''; $('ve').value = x['e_' + v] || '';
+      $('vs').value = x['s_' + v] || ''; $('ve').value = x['e_' + v] === NODATE ? '' : x['e_' + v] || '';
+      if ($('vn')) $('vn').onclick = () => { put('items', id, {['s_' + v]: $('vs').value, ['e_' + v]: NODATE}); closePop(); toast(`${x.name} ${v}권 완북! 참 잘했어요!`); };
       $('vo').onclick = () => {
         const s = $('vs').value, e = $('ve').value;
         if (s && e && e < s) return toast('완북한 날이 시작한 날보다 빨라요. 날짜를 확인해 주세요.');
-        put('items', id, {['s_' + v]: s, ['e_' + v]: e}); closePop();
+        put('items', id, {['s_' + v]: s, ['e_' + v]: e || (x['e_' + v] === NODATE ? NODATE : '')}); closePop();
       };
       $('vx').onclick = () => {
         const s = x['s_' + v] || '', e = x['e_' + v] || '';
@@ -605,6 +643,7 @@ function openPop(anchor, p) {
   const el = $('pop');
   el.hidden = $('shade').hidden = false;
   el.classList.remove('pick');
+  $('toast').hidden = true;
   el.setAttribute('aria-label', p.title);
   el.innerHTML = `<div class="ph jua"><span>${esc(p.title)}</span><button class="btn" id="px" aria-label="닫기">×</button></div>` + p.body;
   $('px').onclick = closePop;
