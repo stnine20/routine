@@ -24,12 +24,15 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}
 input{font-size:16px}
 :focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 .c0{--c1:#e2487f;--c2:#ffe6ef;--c3:#ffc3d8}.c1{--c1:#1f7fe0;--c2:#e2f0ff;--c3:#b5d8ff}.c2{--c1:#7a55e0;--c2:#eee8ff;--c3:#d2c4ff}.c3{--c1:#b86400;--c2:#fff0d6;--c3:#ffd699}.c4{--c1:#13805c;--c2:#dcf6ea;--c3:#a9e6cb}.c5{--c1:#c9482a;--c2:#ffe8e1;--c3:#ffc5b6}
-.wrap{max-width:1240px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(90px + env(safe-area-inset-bottom))}
+.wrap{max-width:1240px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top) + min(env(safe-area-inset-top),30px)) 16px calc(90px + env(safe-area-inset-bottom))}
+body::before{content:"";position:fixed;z-index:4;inset:0 0 auto;height:env(safe-area-inset-top);background:#fff}
 .card{background:#fff;border-radius:26px;padding:16px;margin-top:16px;border:2px solid var(--line);box-shadow:0 4px 0 var(--line)}
 .btn{border:0;border-radius:18px;padding:8px 16px;min-height:44px;background:var(--chip);box-shadow:0 4px 0 var(--line)}
 .btn:active,.it:active,.tab:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
 .btn.main{background:#e8512f;color:#fff;box-shadow:0 4px 0 #bb3c1f}
 .in{border:2px solid var(--line);border-radius:16px;padding:8px 14px;min-height:44px;width:100%;background:#fff}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 @keyframes pop{from{transform:scale(.3) rotate(-20deg)}to{transform:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -63,9 +66,9 @@ input{font-size:16px}
 header{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding-top:4px}
 header>svg{width:96px;height:104px}
 h1{font-size:38px;line-height:1.05}
-#age{display:block;border:2px solid #ffb0c8;background:#fff;border-radius:99px;padding:3px 14px;min-height:34px;margin:6px 0 0 4px;color:#c93a70;font-size:16px}
+#age{display:block;border:2px solid #ffb0c8;background:#fff;border-radius:99px;padding:3px 14px;min-height:34px;margin:6px 0 0;color:#c93a70;font-size:16px}
 h1{word-break:keep-all}
-#talk{position:relative;display:inline-block;margin:8px 0 0 4px;background:#ffeaf1;border-radius:18px;padding:7px 14px;font-size:16px;line-height:1.35;word-break:keep-all}
+#talk{position:relative;display:inline-block;margin:8px 0 0;background:#ffeaf1;border-radius:18px;padding:7px 14px;font-size:16px;line-height:1.35;word-break:keep-all}
 #talk::before{content:"";position:absolute;left:-9px;top:12px;border:6px solid transparent;border-right-color:#ffeaf1;border-left:0;border-right-width:10px}
 .tabs{display:flex;gap:8px}
 .tab{border:0;background:var(--chip);box-shadow:0 4px 0 var(--line);border-radius:18px;padding:8px 20px;min-height:50px;font-size:18px}
@@ -91,7 +94,7 @@ h1{word-break:keep-all}
 #range{font-size:22px;text-align:center}
 #now{font-size:15px;box-shadow:none}
 #sum{margin-left:auto;display:flex;align-items:center;gap:14px;font-size:18px}
-#bar{position:relative;width:260px;height:18px;border-radius:99px;border:2px solid var(--line);margin:16px 12px 6px 0}
+#bar{position:relative;width:260px;height:18px;border-radius:99px;border:2px solid var(--line);margin:16px 12px 6px 14px}
 #bar i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#ffb0c8,#ff6fa5);border-radius:99px;transition:width .6s}
 #bar svg{position:absolute;top:-27px;left:0;width:34px;height:37px;transform:translateX(-50%);transition:left .6s}
 table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:6px;margin-top:8px}
@@ -101,6 +104,7 @@ thead th:first-child{width:58px;background:none}
 tbody th{font-size:19px}
 th small{display:block;font:14px/1.35 "Gowun Dodum",sans-serif}
 th .cnt{display:flex;justify-content:center;align-items:center;gap:4px;height:30px;font-family:Jua,sans-serif}
+th .cnt:empty{display:none}
 th .cnt svg{width:26px;height:30px;animation:pop .35s ease-out both}
 th.now{outline:3px solid var(--pink);outline-offset:-1px}
 td{vertical-align:top;padding:7px;height:190px;border-radius:20px;background:var(--e);cursor:pointer}
@@ -151,7 +155,7 @@ td{height:auto}.it{flex-direction:row;text-align:left;font-size:15px;gap:4px;pad
 <main id="list" hidden><div id="cards"></div></main>
 <style>
 #me .card{max-width:560px;margin-inline:auto}
-#me h2{font-size:22px}
+#me h2{font-size:22px;padding:0;background:none;color:var(--ink)}
 dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:12px 0 18px}dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
 </style>
 <style>
@@ -169,11 +173,11 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:12px 0 18px}d
 .vol span{display:block}
 .card .go{background:var(--c1);color:#fff;box-shadow:0 4px 0 var(--c3);font-size:18px}
 .fin{text-align:center;color:var(--c1);font-size:18px;margin:0;padding:8px}
-.fld{display:grid;gap:4px;color:var(--soft);font-size:15px}.fld .in{color:var(--ink)}
+.fld{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;color:var(--soft);font-size:15px}.fld .in{color:var(--ink)}
 .it em{display:block;font:normal 13px "Gowun Dodum",sans-serif;opacity:.9}
 </style>
 <main id="book" hidden><div id="books"></div></main>
-<main id="me" hidden><section class="card"><h2>우리 아이</h2><form id="kid" style="display:grid;gap:12px;margin-top:10px"><label class="fld">이름이나 별명<input class="in" id="kname" maxlength="12" autocomplete="off"></label><label class="fld">생일 (개월수를 자동으로 계산해요)<input class="in" id="kbd" type="date"></label><button class="btn main">저장</button></form></section><section class="card"><h2>내 정보</h2><dl><dt>닉네임</dt><dd id="meName"></dd><dt>아이디</dt><dd id="meId"></dd><dt>저장 상태</dt><dd id="sync"></dd></dl><button class="btn" id="logout">로그아웃</button></section></main>
+<main id="me" hidden><section class="card"><h2>우리 아이</h2><form id="kid" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:10px"><label class="fld">이름이나 별명<input class="in" id="kname" maxlength="12" autocomplete="off"></label><label class="fld">생일 (개월수를 자동으로 계산해요)<input class="in" id="kbd" type="date"></label><button class="btn main">저장</button></form></section><section class="card"><h2>내 정보</h2><dl><dt>닉네임</dt><dd id="meName"></dd><dt>아이디</dt><dd id="meId"></dd><dt>저장 상태</dt><dd id="sync"></dd></dl><button class="btn" id="logout">로그아웃</button></section></main>
 </div>
 
 <style>
