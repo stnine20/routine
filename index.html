@@ -534,7 +534,10 @@ const nowVol = x => { for (let n = 1; n <= volsOf(x); n++) if (x['s_' + n] && !x
 const nextVol = x => { for (let n = 1; n <= volsOf(x); n++) if (!x['s_' + n] && !x['e_' + n]) return n; return 0; };
 const short = d => { const [y, m, dd] = d.split('-').map(Number); return (y === new Date().getFullYear() ? '' : String(y).slice(2) + '.') + m + '.' + dd; };
 function drawBooks() {
-  const l = active().filter(([, x]) => cats()[where(x)[0]]?.wb || volsOf(x));
+  /* 과목 탭과 같은 순서: 카테고리 → 세부 항목 → 추가한 순서. 분류 없음은 맨 뒤 */
+  const all = cats(), rank = byAt(all).map(([id]) => id);
+  const place = x => { const [c, sub] = where(x); return c ? rank.indexOf(c) * 100 + (sub ? all[c].subs.indexOf(sub) : 99) : 1e6; };
+  const l = active().filter(([, x]) => all[where(x)[0]]?.wb || volsOf(x)).sort((a, b) => place(a[1]) - place(b[1]));
   html($('books'), l.map(([id, x]) => {
     const n = volsOf(x), now = nowVol(x), next = nextVol(x), I = esc(id);
     let fin = 0;

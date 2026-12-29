@@ -1,5 +1,5 @@
 // 주간 루틴표: 항상 새 버전을 먼저 받고, 인터넷이 없으면 저장해 둔 화면을 보여줘요
-const CACHE = "routine-v5";
+const CACHE = "routine-v6";
 const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest", "icon-192.png", "apple-touch-icon.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 // 책첵과 주소가 같으므로 내 것(routine-)만 지워요
