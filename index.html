@@ -212,7 +212,19 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:12px 0 18px}d
 <section class="card" id="dayc"><h2 id="dt"></h2><div id="dl"></div></section>
 <section class="card"><h2 id="bt"></h2><div id="bars"></div></section>
 </main>
-<main id="book" hidden><div id="books"></div></main>
+<style>
+.seg{display:flex;gap:8px;max-width:460px;margin:16px auto 0}.seg .btn{flex:1;font-size:17px;padding:8px 4px}.seg [aria-pressed=true]{background:#ffd3e1;color:#8d2450;box-shadow:0 4px 0 #ffb0c8}
+.wt{display:flex;gap:8px;margin-top:16px}.wt .dd{flex:1;max-width:320px}.wt .btn{margin-left:auto;flex:none}
+.gh{font-size:22px;color:var(--c1);margin:20px 0 10px;display:flex;align-items:center;gap:8px}.gh svg{width:30px;height:36px}
+.wg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:16px}
+.wg .card{margin:0;border-color:var(--c3);box-shadow:0 4px 0 var(--c3);display:flex;flex-direction:column;gap:10px}
+.wg .card.yes{background:var(--c2)}.wg .bh h2{font-size:21px}.wg .pen{background:var(--c2);flex:none;min-height:40px}.wg .yes .pen{background:#fff}
+.tg{display:flex;flex-wrap:wrap;gap:6px}.tg span{border-radius:99px;background:var(--c2);color:var(--c1);padding:3px 12px;font-size:15px}.yes .tg span{background:#fff}
+.mm{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;flex:1}.wg a{color:var(--c1);overflow-wrap:anywhere}
+.wg .row .btn{font-size:16px;padding:8px 4px}.wg .row [aria-pressed=true]{background:var(--c1);color:#fff;box-shadow:0 4px 0 var(--c3)}
+textarea{font:inherit;font-size:16px;color:inherit;resize:vertical}
+</style>
+<main id="book" hidden><div class="seg"><button class="btn" id="sg0">하는 책</button><button class="btn" id="sg1">예정 워크북</button></div><div id="books"></div><div id="wishes" hidden></div></main>
 <main id="me" hidden><section class="card"><h2>우리 아이</h2><form id="kid" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:10px"><label class="fld">이름이나 별명<input class="in" id="kname" maxlength="12" autocomplete="off"></label><label class="fld">생일 (개월수를 자동으로 계산해요)<input class="in" id="kbd" type="date"></label><button class="btn main">저장</button></form></section><section class="card"><h2>내 정보</h2><dl><dt>닉네임</dt><dd id="meName"></dd><dt>아이디</dt><dd id="meId"></dd><dt>저장 상태</dt><dd id="sync"></dd></dl><button class="btn" id="logout">로그아웃</button></section></main>
 </div>
 
@@ -289,12 +301,11 @@ const thisWeek = () => mondayOf(new Date());
 const API = String(window.CHAEKCHEK_API || '').trim(), AUTH = 'auth0000000000000000';
 const ls = {get(k) { try { return localStorage.getItem('routine-' + k) || ''; } catch { return ''; } },
   set(k, v) { try { v ? localStorage.setItem('routine-' + k, v) : localStorage.removeItem('routine-' + k); } catch {} }};
-const blank = () => ({items: {}, plans: {}, weeks: {}, kid: {}, cats: {}});
+const blank = () => ({items: {}, plans: {}, weeks: {}, kid: {}, cats: {}, wish: {}});
 let F = {}, S = blank();
 let me = null, week = thisWeek(), tab = 'week', pop = null, hop = '';
 let dirty = false, busy = false, timer = 0;
 const ready = () => !!me;
-const COLL = Object.keys(blank());
 
 function unpack() {
   S = blank();
@@ -304,7 +315,7 @@ function mergeIn(o) {
   let changed = false;
   for (const p in o || {}) {
     const v = o[p];
-    if (!Array.isArray(v) || v.length !== 2 || typeof v[1] !== 'number' || !COLL.includes(p.split('/')[0]) || p.split('/').length !== 3) continue;
+    if (!Array.isArray(v) || v.length !== 2 || typeof v[1] !== 'number' || p.split('/').length !== 3) continue;
     if (!F[p] || F[p][1] < v[1]) { F[p] = v; changed = true; }
   }
   if (changed) unpack();
@@ -339,6 +350,8 @@ async function sync() {
     const j = await api('load', {}, who.key + 'Routine');
     if (me !== who) return false;
     if (mergeIn(j.data?.routine)) { keep(); draw(); }
+    const far = j.data?.routine || {};   // 저장소에 빠진 것이 있으면 다시 올림
+    if (!dirty) dirty = Object.keys(F).some(p => !far[p] || far[p][1] < F[p][1]);
     if (dirty) {
       dirty = false;
       try { await api('save', {data: {kids: [], books: {}, reads: [], del: [], goals: {}, routine: F}}, who.key + 'Routine'); }
@@ -533,7 +546,13 @@ const volsOf = x => Math.max(0, Math.min(60, x.vols | 0));
 const nowVol = x => { for (let n = 1; n <= volsOf(x); n++) if (x['s_' + n] && !x['e_' + n]) return n; return 0; };
 const nextVol = x => { for (let n = 1; n <= volsOf(x); n++) if (!x['s_' + n] && !x['e_' + n]) return n; return 0; };
 const short = d => { const [y, m, dd] = d.split('-').map(Number); return (y === new Date().getFullYear() ? '' : String(y).slice(2) + '.') + m + '.' + dd; };
+let bookTab = 0, wcat = '', showNo = false;
 function drawBooks() {
+  $('sg0').setAttribute('aria-pressed', !bookTab); $('sg1').setAttribute('aria-pressed', !!bookTab);
+  const nw = Object.values(S.wish).filter(x => !x.off && x.st !== 'no').length;
+  $('sg1').textContent = '예정 워크북' + (nw ? ` ${nw}` : '');
+  $('books').hidden = !!bookTab; $('wishes').hidden = !bookTab;
+  if (bookTab) return drawWish();
   /* 과목 탭과 같은 순서: 카테고리 → 세부 항목 → 추가한 순서. 분류 없음은 맨 뒤 */
   const all = cats(), rank = byAt(all).map(([id]) => id);
   const place = x => { const [c, sub] = where(x); return c ? rank.indexOf(c) * 100 + (sub ? all[c].subs.indexOf(sub) : 99) : 1e6; };
@@ -637,6 +656,92 @@ function drawList() {
       (c.subs.length ? (rest.length ? `<div class="subt jua">그 밖</div><div class="chips">${rest.map(chip).join('')}</div>` : '') : `<div class="chips">${rest.map(chip).join('') || none}</div>`) +
       `<span style="flex:1"></span><button class="btn add2" id="n_${esc(id)}" data-add="${esc(id)}">+ 과목 추가</button></section>`;
   }).join('') + (lost.length ? `<section class="card c5"><h2>분류 없음</h2><div class="chips">${lost.map(chip).join('')}</div></section>` : '') + '<button class="newc jua" id="c_new" data-edit="">+ 카테고리 추가</button>');
+}
+
+/* ---------- 예정 워크북: 모아 두고 고르기 ---------- */
+$('sg0').onclick = () => { bookTab = 0; draw(); };
+$('sg1').onclick = () => { bookTab = 1; draw(); };
+function drawWish() {
+  const all = cats(), l = Object.entries(S.wish).filter(([, x]) => !x.off).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+  const subOf = x => { const [c, sub] = where(x); return sub ? all[c].subs.indexOf(sub) : 99; };
+  if (wcat && !all[wcat]) wcat = '';
+  const card = ([id, x]) => {
+    const I = esc(id), sub = where(x)[1];
+    return `<section class="card c${colorOf(x)}${x.st === 'yes' ? ' yes' : ''}"><div class="bh"><h2>${esc(x.name)}${sub ? `<small>${esc(slotName(x))}</small>` : ''}</h2><button class="pen jua" id="wp_${I}" data-id="${I}" data-do="edit">고치기</button></div>` +
+      (x.when || x.vols ? `<div class="tg jua">${x.when ? `<span>${esc(x.when)}</span>` : ''}${x.vols ? `<span>${x.vols | 0}권</span>` : ''}</div>` : '') +
+      `<p class="mm">${x.memo ? esc(x.memo) : '<span class="none">고치기를 눌러 알아본 정보를 적어 두세요.</span>'}</p>` +
+      (/^https:\/\//.test(x.link || '') ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">적어 둔 링크 열기</a>` : '') +
+      `<div class="row"><button class="btn" id="wy_${I}" data-id="${I}" data-do="yes" aria-pressed="${x.st === 'yes'}">할래요</button><button class="btn" id="wn_${I}" data-id="${I}" data-do="no" aria-pressed="${x.st === 'no'}">안 할래요</button></div>` +
+      (x.st === 'yes' ? `<button class="btn go" id="wg_${I}" data-id="${I}" data-do="go">이제 시작하기</button>` : '') + '</section>';
+  };
+  const live = l.filter(([, x]) => x.st !== 'no'), no = l.filter(([, x]) => x.st === 'no' && (!wcat || where(x)[0] === wcat));
+  const groups = [...byAt(all).map(([id, c]) => [id, c.name, c.color]), ['', '분류 없음', 5]].filter(([id]) => !wcat || id === wcat)
+    .map(([id, n, c]) => [n, c, live.filter(([, x]) => where(x)[0] === id).sort((a, b) => subOf(a[1]) - subOf(b[1]))]).filter(g => g[2].length);
+  html($('wishes'), `<div class="wt"><button class="in dd" id="wf" data-do="filter">${wcat ? esc(all[wcat].name) : '전체 카테고리'}<span>▾</span></button><button class="btn main" id="wa" data-do="add">+ 추가</button></div>` +
+    (groups.map(([n, c, g]) => `<h2 class="gh c${c}"><svg aria-hidden="true"><use href="#face"/></svg>${esc(n)}</h2><div class="wg">${g.map(card).join('')}</div>`).join('') || '<p class="none" style="margin-top:20px">하고 싶은 워크북을 추가해 두고, 알아본 다음에 골라 보세요.</p>') +
+    (no.length ? `<button class="add" id="wh" data-do="show" style="margin-top:22px" aria-expanded="${showNo}">안 하기로 한 워크북 ${no.length}개 ${showNo ? '접기' : '보기'}</button>${showNo ? `<div class="wg" style="margin-top:14px">${no.map(card).join('')}</div>` : ''}` : ''));
+}
+$('wishes').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const id = b.dataset.id, x = S.wish[id], act = b.dataset.do;
+  if (act === 'show') { showNo = !showNo; draw(); }
+  if (act === 'add') openWish(b);
+  if (act === 'edit') openWish(b, id);
+  if (act === 'filter') openFilter(b);
+  if (act === 'yes' || act === 'no') {
+    const old = x.st || '';
+    put('wish', id, {st: old === act ? '' : act});
+    if (act === 'no' && old !== 'no') toast(`'${x.name}'은(는) 맨 아래로 옮겼어요.`, () => put('wish', id, {st: old}));
+  }
+  if (act === 'go') {
+    const k = newItem(x.name, x.cat);
+    if (!k) return;
+    if (x.vols && !volsOf(S.items[k])) put('items', k, {vols: x.vols | 0});
+    put('wish', id, {off: true}); bookTab = 0; draw();
+    toast(`'${x.name}'을(를) 하는 책으로 옮겼어요. 시간표에도 넣을 수 있어요.`);
+  }
+};
+function openFilter(btn) {
+  openPop(btn, {
+    back: 'wf', title: '카테고리 고르기',
+    body: '<input class="in" id="fq" autocomplete="off" placeholder="카테고리 찾기" aria-label="카테고리 찾기"><div class="opts" id="fo"></div>',
+    init() {
+      const list = [['', {name: '전체 카테고리', color: 5}], ...byAt(cats())];
+      const show = () => $('fo').innerHTML = list.filter(([, c]) => hit(c.name, $('fq').value)).map(([id, c]) => `<button class="c${c.color}" data-c="${esc(id)}" aria-pressed="${id === wcat}">${esc(c.name)}</button>`).join('') || '<p>찾는 카테고리가 없어요.</p>';
+      show(); $('fq').oninput = show;
+      $('fo').onclick = e => { const b = e.target.closest('button'); if (b) { wcat = b.dataset.c; closePop(); } };
+    },
+    draw() {}
+  });
+}
+function openWish(btn, id) {   // id가 없으면 새로 추가
+  const it = id ? S.wish[id] : {}, opt = slots();
+  let cat = id ? (where(it)[0] ? where(it).join('|') : '') : (opt.find(o => o.v.split('|')[0] === wcat) || opt[0])?.v || '';
+  openPop(btn, {
+    back: btn.id, title: id ? '예정 워크북 고치기' : '예정 워크북 추가',
+    body: `<input class="in" id="en" maxlength="30" autocomplete="off" aria-label="워크북 이름" placeholder="워크북 이름"><button class="in dd" id="ec" aria-expanded="false"><span></span>▾</button><div id="edd" hidden><input class="in" id="eq" autocomplete="off" placeholder="카테고리 찾기" aria-label="카테고리 찾기"><div class="opts" id="eo"></div></div><div class="row"><label class="fld" style="flex:2">언제 시작<input class="in" id="ww" maxlength="20" autocomplete="off" placeholder="예: 한글 떼면"></label><label class="fld" style="flex:1">권수<input class="in" id="ev" type="number" inputmode="numeric" min="0" max="60"></label></div><label class="fld">알아본 정보<textarea class="in" id="wm" rows="4" maxlength="600" placeholder="출판사, 단계, 가격, 후기 등"></textarea></label><label class="fld">링크<input class="in" id="wl" type="url" inputmode="url" autocomplete="off" placeholder="https://"></label><div class="row">${id ? '<button class="btn" id="ex">삭제</button>' : ''}<button class="btn main" id="es">${id ? '저장' : '추가'}</button></div>`,
+    init() {
+      $('en').value = it.name || ''; $('ww').value = it.when || ''; $('ev').value = it.vols || ''; $('wm').value = it.memo || ''; $('wl').value = it.link || '';
+      const label = () => $('ec').firstChild.textContent = opt.find(o => o.v === cat)?.name || (id ? slotName(it) : '카테고리 고르기');
+      const show = v => { $('edd').hidden = !v; $('ec').setAttribute('aria-expanded', v); $('pop').classList.toggle('pick', v); };
+      const opts = () => $('eo').innerHTML = opt.filter(o => hit(o.name, $('eq').value)).map(o => `<button class="c${o.color}" data-c="${esc(o.v)}" aria-pressed="${o.v === cat}">${esc(o.name)}</button>`).join('') || '<p>찾는 카테고리가 없어요.</p>';
+      label();
+      $('ec').onclick = () => { show($('edd').hidden); $('eq').value = ''; opts(); $('pop').scrollTop = 0; };
+      $('eq').oninput = opts;
+      $('eo').onclick = e => { const b = e.target.closest('button'); if (b) { cat = b.dataset.c; label(); show(false); } };
+      $('es').onclick = () => {
+        const name = $('en').value.trim(), link = $('wl').value.trim();
+        if (!name) return toast('워크북 이름을 적어 주세요.');
+        if (link && !/^https:\/\//.test(link)) return toast('링크는 https:// 로 시작해야 해요.');
+        if (Object.entries(S.wish).some(([k, x]) => k !== id && !x.off && x.name === name)) return toast('같은 이름이 이미 있어요.');
+        put('wish', id || 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), {name, cat, when: $('ww').value.trim(), vols: Math.max(0, Math.min(60, Math.floor(+$('ev').value) || 0)), memo: $('wm').value.trim(), link, ...(id ? {} : {at: Date.now(), st: '', off: false})});
+        closePop();
+      };
+      if (id) $('ex').onclick = () => { put('wish', id, {off: true}); closePop(); toast(`'${it.name}'을(를) 지웠어요.`, () => put('wish', id, {off: false})); };
+    },
+    draw() {}
+  });
 }
 
 /* ---------- 펼쳐지는 창 ---------- */
@@ -770,6 +875,7 @@ function openCat(btn, id) {   // id가 없으면 새 카테고리
         const move = ok.filter(x => x.old && x.old !== x.name).flatMap(x => Object.entries(S.items).filter(([, i]) => i.cat === k + '|' + x.old).map(([n]) => [n, k + '|' + x.name]));
         put('cats', k, {name, subs: ok.map(x => x.name), off: false, ...(id ? {} : {at: Date.now(), color: Object.keys(S.cats).length % 6, wb: true})});
         for (const [n, v] of move) put('items', n, {cat: v});
+        for (const o of ok) if (o.old && o.old !== o.name) for (const n in S.wish) if (S.wish[n].cat === k + '|' + o.old) put('wish', n, {cat: k + '|' + o.name});
         closePop();
       };
       if (id) $('cx').onclick = () => {
