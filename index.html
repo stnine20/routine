@@ -705,9 +705,9 @@ function drawWish() {
 }
 /* ---------- 요일 한 번에 정하기 ---------- */
 const CELLS = PARTS.flatMap(([p]) => DAYS.map((d, i) => p + i));
-/* want: {칸: 넣을지}. 이번 주부터 매주 바뀜. 빼는 칸이 이번 주에 이미 체크돼 있으면 이번 주에는 남김 */
-function planJobs(id, want) {
-  const w = thisWeek(), jobs = [];
+/* want: {칸: 넣을지}. w주부터 매주 바뀜. 빼는 칸이 그 주에 이미 체크돼 있으면 이번 주에는 남김 */
+function planJobs(id, want, w = thisWeek()) {
+  const jobs = [];
   const job = (c, d, data) => {
     const old = {};
     for (const f in data) old[f] = S[c][d]?.[f] ?? (c === 'plans' ? regular(f, d) : f === 'off' ? false : f === 'until' ? '' : null);
@@ -725,19 +725,23 @@ function planJobs(id, want) {
   return {jobs, job};
 }
 const run = (jobs, back) => { for (const [c, d, data, old] of jobs) put(c, d, back ? old : data); };
-const hasIn = (c, id) => regular(c, thisWeek()).includes(id);
+const hasIn = (c, id, w = thisWeek()) => regular(c, w).includes(id);
 function often(days) {   // [0..6] → 매일, 평일, 주말, 주 3회
   const k = [...new Set(days)].sort().join('');
   return !k ? '' : k === '0123456' ? '매일' : k === '01234' ? '평일' : k === '56' ? '주말' : `주 ${k.length}회`;
 }
-const oftenOf = id => S.items[id].until && S.items[id].until < thisWeek() ? '' : often(CELLS.filter(c => hasIn(c, id)).map(c => +c[2]));
-const spanOf = id => [oftenOf(id), oftenOf(id) && S.items[id].until ? md(S.items[id].until) + '까지' : ''].filter(Boolean).join(' · ');
-function openDays(btn, id) {
-  const x = S.items[id], on = new Set(CELLS.filter(c => hasIn(c, id)));
+const oftenOf = (id, w = thisWeek()) => S.items[id].until && S.items[id].until < w ? '' : often(CELLS.filter(c => hasIn(c, id, w)).map(c => +c[2]));
+const spanOf = (id, w = thisWeek()) => [oftenOf(id, w), oftenOf(id, w) && S.items[id].until ? md(S.items[id].until) + '까지' : ''].filter(Boolean).join(' · ');
+function openDays(btn, id, w = thisWeek()) {
+  const x = S.items[id], on = new Set(CELLS.filter(c => hasIn(c, id, w)));
+  /* 그 주만 다르게 해 둔 칸은 매주 요일과 다를 수 있어서 알려 줌 */
+  const odd = CELLS.filter(c => special(c, w) && special(c, w).includes(id) !== on.has(c)).map(c => `${DAYS[c[2]]}요일 ${c.startsWith('am') ? '오전' : '오후'}`);
+  const touched = new Set();   // 직접 누른 칸은 '이 주만' 해 둔 것까지 맞춤
+  const from = w === thisWeek() ? '이번 주' : md(w) + ' 주';
   const SETS = [['매일', [0, 1, 2, 3, 4, 5, 6]], ['평일', [0, 1, 2, 3, 4]], ['주말', [5, 6]]];
   openPop(btn, {
     back: btn.id, title: x.name,
-    body: `<p class="nt" id="dn"></p><div id="dg" class="c${colorOf(x)}"></div><div class="fld"><label for="du">언제까지 (비워 두면 계속)</label><div class="row"><input class="in" type="date" id="du"><button class="btn" id="dc" style="flex:none;box-shadow:none">비우기</button></div></div><p class="nt">이번 주부터 매주 이대로 나와요.</p><button class="btn main" id="ds">저장</button>`,
+    body: `<p class="nt" id="dn"></p><div id="dg" class="c${colorOf(x)}"></div><div class="fld"><label for="du">언제까지 (비워 두면 계속)</label><div class="row"><input class="in" type="date" id="du"><button class="btn" id="dc" style="flex:none;box-shadow:none">비우기</button></div></div>${odd.length ? `<p class="nt">${odd.join(', ')}은 이 주만 다르게 해 둔 칸이에요. 여기는 매주 하는 요일이에요.</p>` : ''}<p class="nt">${from}부터 매주 이대로 나와요.</p><button class="btn main" id="ds">저장</button>`,
     init() {
       const show = () => {
         const t = often([...on].map(c => +c[2]));
@@ -750,20 +754,22 @@ function openDays(btn, id) {
       $('dg').onclick = e => {
         const b = e.target.closest('button');
         if (!b) return;
+        if (b.dataset.c) touched.add(b.dataset.c);
         if (b.dataset.c) on.has(b.dataset.c) ? on.delete(b.dataset.c) : on.add(b.dataset.c);
         else {
           const ds = SETS[b.dataset.k][1], same = b.getAttribute('aria-pressed') === 'true';
+          DAYS.forEach((d, i) => touched.add(b.dataset.p + i));
           DAYS.forEach((d, i) => !same && ds.includes(i) ? on.add(b.dataset.p + i) : on.delete(b.dataset.p + i));
         }
         show();
       };
       $('ds').onclick = () => {
         const want = {};
-        for (const c of CELLS) if (on.has(c) !== hasIn(c, id)) want[c] = on.has(c);
-        const {jobs, job} = planJobs(id, want), until = $('du').value;
+        for (const c of CELLS) if (touched.has(c) || on.has(c) !== hasIn(c, id, w)) want[c] = on.has(c);
+        const {jobs, job} = planJobs(id, want, w), until = $('du').value;
         if (until !== (x.until || '')) job('items', id, {until});
         closePop();
-        if (!jobs.length) return;
+        if (!jobs.length) return toast('바뀐 게 없어서 그대로 두었어요.');
         run(jobs);
         toast(!on.size ? `${x.name}을(를) 시간표에서 뺐어요.` : until ? `${x.name}: ${often([...on].map(c => +c[2]))}, ${md(until)}까지만 나와요.` : `${x.name}: ${often([...on].map(c => +c[2]))} 시간표에 나와요.`, () => run(jobs, true));
       };
@@ -897,14 +903,14 @@ function openCell(cell) {
         if (b?.dataset.id) toggleItem(cell, b.dataset.id);
         else if (b?.dataset.new) pickNew(b.dataset.new);
       };
-      $('sel').onclick = e => { const b = e.target.closest('button'); if (b?.dataset.days) { const id = b.dataset.id; closePop(); openDays($('add_' + cell), id); } else if (b) toggleItem(cell, b.dataset.id); };
+      $('sel').onclick = e => { const b = e.target.closest('button'); if (b?.dataset.days) { const id = b.dataset.id; closePop(); openDays($('add_' + cell), id, week); } else if (b) toggleItem(cell, b.dataset.id); };
       if (!past) $('only').onchange = e => put('weeks', week, {['only_' + cell]: e.target.checked ? listOf(cell) : null});
       if (matchMedia('(pointer:fine)').matches) $('q').focus({preventScroll: true});
     },
     draw() {
       const q = $('q').value.trim(), l = listOf(cell);
       if (!past) $('only').checked = !!special(cell, week);
-      html($('sel'), l.map(id => `<div class="sr c${colorOf(S.items[id])}"><span class="jua">${esc(S.items[id].name)}${spanOf(id) ? `<small>${spanOf(id)}</small>` : ''}</span>${past ? '' : `<button class="jua" id="sd_${esc(id)}" data-id="${esc(id)}" data-days="1">요일·기간</button>`}<button id="s_${esc(id)}" data-id="${esc(id)}" aria-label="${esc(S.items[id].name)} 빼기">×</button></div>`).join(''));
+      html($('sel'), l.map(id => `<div class="sr c${colorOf(S.items[id])}"><span class="jua">${esc(S.items[id].name)}${spanOf(id, week) ? `<small>${spanOf(id, week)}</small>` : ''}</span>${past ? '' : `<button class="jua" id="sd_${esc(id)}" data-id="${esc(id)}" data-days="1">요일·기간</button>`}<button id="s_${esc(id)}" data-id="${esc(id)}" aria-label="${esc(S.items[id].name)} 빼기">×</button></div>`).join(''));
       const found = active().filter(([, x]) => hit(x.name, q));
       let s = [...slots(), ...byAt(cats()).filter(([, c]) => c.subs.length).map(([v, c]) => ({v: v + '|', name: c.name + ' · 그 밖', color: c.color})), {v: '|', name: '분류 없음', color: 5}].map(({v, name: n, color: c}) => {
         const g = found.filter(([, x]) => where(x).join('|') === v);
@@ -1106,6 +1112,19 @@ if (me?.key && me.id) {
 document.addEventListener('visibilitychange', () => { if (!document.hidden || dirty) sync(); });
 addEventListener('online', sync);
 setInterval(() => { if (!document.hidden && !pop) sync(); }, 60000);
+/* 새 버전이 올라오면 알아서 새로 엶. 창이 열려 있거나 저장 중이면 미루고, 버전마다 한 번만 */
+const VER = 'routine-v13';
+async function fresh() {
+  if (document.hidden || pop || dirty || busy) return;
+  try {
+    const v = (await (await fetch('sw.js', {cache: 'no-store'})).text()).match(/routine-v\d+/)?.[0];
+    if (!v || v === VER || pop || dirty || busy || sessionStorage.getItem('routine-new') === v) return;
+    sessionStorage.setItem('routine-new', v);
+    location.reload();
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => setTimeout(fresh, 3000));
+setInterval(fresh, 300000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
