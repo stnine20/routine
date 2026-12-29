@@ -733,7 +733,9 @@ $('wishes').onclick = e => {
   if (act === 'go') {
     const k = newItem(x.name, x.cat);
     if (!k) return;
-    if (x.vols && !volsOf(S.items[k])) put('items', k, {vols: x.vols | 0});
+    /* 예정에 적은 권수로 맞춤. 이미 기록한 권보다 적으면 그대로 둠 */
+    const n = x.vols | 0, last = Math.max(0, ...Object.keys(S.items[k]).filter(f => /^[se]_\d+$/.test(f) && S.items[k][f]).map(f => +f.slice(2)));
+    if (n && n >= last && n !== volsOf(S.items[k])) put('items', k, {vols: n});
     put('wish', id, {off: true, item: k}); bookTab = 0; draw();
     toast(`'${x.name}'을(를) 하는 책으로 옮겼어요. 시간표에도 넣을 수 있어요.`, () => { put('items', k, {off: true}); put('wish', id, {off: false}); bookTab = 1; draw(); });
   }
