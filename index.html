@@ -179,6 +179,13 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:12px 0 18px}d
 .pv button{min-height:48px;border:2px solid var(--line);border-radius:14px;background:#fff;font-size:17px;padding:0}
 .pv button[aria-pressed=true]{background:var(--c1);border-color:var(--c1);color:#fff}
 .pv button:disabled{background:var(--c2);border-color:var(--c2);color:var(--c1);cursor:default}
+.dh{display:flex;align-items:center;gap:6px;margin:4px 0 8px;font-size:18px}.dh span{flex:1}
+.dh button{border:2px solid var(--c3);background:#fff;color:var(--c1);border-radius:99px;min-height:38px;padding:2px 12px;font-size:15px}
+.dw{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:14px}
+.dw button{min-height:46px;border:2px solid var(--line);border-radius:14px;background:#fff;font-size:17px;padding:0}
+.dh [aria-pressed=true],.dw [aria-pressed=true]{background:var(--c1);border-color:var(--c1);color:#fff}
+.fq{align-self:flex-start;border:0;border-radius:99px;background:var(--c2);color:var(--c1);font-size:15px;min-height:40px;padding:4px 14px}
+.chips small{font:13px "Gowun Dodum",sans-serif;color:var(--c1);margin-left:6px}
 .nt{margin:0;color:var(--soft);font-size:15px}
 .fin{text-align:center;color:var(--c1);font-size:18px;margin:0;padding:8px}
 .fld{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;color:var(--soft);font-size:15px}.fld .in{color:var(--ink)}
@@ -571,7 +578,7 @@ function drawBooks() {
       if (e) fin++;
       return `<button class="vol${e ? ' end' : s ? ' ing' : ''}" id="v_${I}_${v}" data-id="${I}" data-v="${v}" aria-label="${esc(x.name)} ${v}권 ${e ? '완북' : s ? '하는 중' : '아직 안 함'}"><b>${e ? '<svg aria-hidden="true"><use href="#face"/></svg>' : ''}${v}권</b>${s ? `<span>시작 ${short(s)}</span>` : ''}${e ? `<span>${e === NODATE ? '완북' : '완북 ' + short(e)}</span>` : s ? '' : '<span>아직</span>'}</button>`;
     }).join('');
-    return `<section class="card c${colorOf(x)}"><div class="bh"><h2>${esc(x.name)}<small>${esc(slotName(x))}</small></h2><div class="step jua"><button id="m_${I}" data-id="${I}" data-n="-1" aria-label="한 권 줄이기">−</button><span>${n ? `${fin}/${n}권` : '0권'}</span><button id="p_${I}" data-id="${I}" data-n="1" aria-label="한 권 늘리기">+</button></div></div>` +
+    return `<section class="card c${colorOf(x)}"><div class="bh"><h2>${esc(x.name)}<small>${esc(slotName(x))}</small></h2><div class="step jua"><button id="m_${I}" data-id="${I}" data-n="-1" aria-label="한 권 줄이기">−</button><span>${n ? `${fin}/${n}권` : '0권'}</span><button id="p_${I}" data-id="${I}" data-n="1" aria-label="한 권 늘리기">+</button></div></div><button class="fq jua" id="fq_${I}" data-id="${I}" data-days="1">${oftenOf(id) ? oftenOf(id) + ' · 요일 바꾸기' : '요일 정하기'}</button>` +
       (n ? `<div class="vols">${tiles}</div>` : '<p class="none" style="flex:1;margin:0">몇 권짜리인지 + 를 눌러 정해 주세요.</p>') +
       (now ? `<button class="btn go" id="g_${I}" data-id="${I}" data-go="e_${now}">${now}권 완북!</button>` : next ? `<button class="btn go" id="g_${I}" data-id="${I}" data-go="s_${next}">${next}권 오늘 시작</button>` : n ? '<p class="fin jua">모두 완북! 참 잘했어요!</p>' : '') +
       (n && (fin < n || Array.from({length: n}, (_, i) => x['e_' + (i + 1)]).includes(NODATE)) ? `<button class="old jua" id="o2_${I}" data-id="${I}" data-old="1">이미 완북한 권 표시</button>` : '') +
@@ -582,6 +589,7 @@ $('books').onclick = e => {
   const b = e.target.closest('button');
   if (!b) return;
   const id = b.dataset.id, x = S.items[id];
+  if (b.dataset.days) return openDays(b, id);
   if (b.dataset.back) return toWish(id);
   if (b.dataset.old) return openOld(b, id);
   if (b.dataset.v) return openVol(b, id, +b.dataset.v);
@@ -655,7 +663,7 @@ function talk() {   // 토끼 한마디: 오늘 할 일 기준
     left.length === n ? `오늘 할 일은 ${n}개예요. ${left[0]}부터 해 볼까요?` : `오늘 ${n - left.length}개 했어요! 다음은 ${left[0]}, ${left.length}개 남았어요.`;
 }
 function drawList() {
-  const items = active(), chip = ([id, x]) => `<button id="e_${esc(id)}" data-id="${esc(id)}">${esc(x.name)}</button>`;
+  const items = active(), chip = ([id, x]) => `<button id="e_${esc(id)}" data-id="${esc(id)}">${esc(x.name)}${oftenOf(id) ? `<small>${oftenOf(id)}</small>` : ''}</button>`;
   const none = '<p class="none">아직 없어요.</p>', lost = items.filter(([, x]) => !where(x)[0]);
   html($('cards'), byAt(cats()).map(([id, c]) => {
     const mine = items.filter(([, x]) => where(x)[0] === id), rest = mine.filter(([, x]) => !where(x)[1]);
@@ -689,33 +697,84 @@ function drawWish() {
     (groups.map(([n, c, g]) => `<h2 class="gh c${c}"><svg aria-hidden="true"><use href="#face"/></svg>${esc(n)}</h2><div class="wg">${g.map(card).join('')}</div>`).join('') || '<p class="none" style="margin-top:20px">하고 싶은 워크북을 추가해 두고, 알아본 다음에 골라 보세요.</p>') +
     (no.length ? `<button class="add" id="wh" data-do="show" style="margin-top:22px" aria-expanded="${showNo}">안 하기로 한 워크북 ${no.length}개 ${showNo ? '접기' : '보기'}</button>${showNo ? `<div class="wg" style="margin-top:14px">${no.map(card).join('')}</div>` : ''}` : ''));
 }
-/* 하는 책 → 예정. 권 기록은 과목에 남아서 다시 시작하면 이어짐. 시간표는 이번 주부터 빼고, 이미 체크한 칸은 이번 주에만 남김 */
-function toWish(id) {
-  const x = S.items[id], w = thisWeek(), jobs = [];
+/* ---------- 요일 한 번에 정하기 ---------- */
+const CELLS = PARTS.flatMap(([p]) => DAYS.map((d, i) => p + i));
+/* want: {칸: 넣을지}. 이번 주부터 매주 바뀜. 빼는 칸이 이번 주에 이미 체크돼 있으면 이번 주에는 남김 */
+function planJobs(id, want) {
+  const w = thisWeek(), jobs = [];
   const job = (c, d, data) => {
     const old = {};
     for (const f in data) old[f] = S[c][d]?.[f] ?? (c === 'plans' ? regular(f, d) : f === 'off' ? false : null);
     jobs.push([c, d, data, old]);
   };
-  const drop = l => l.filter(i => i !== id);
-  for (const [p] of PARTS) for (let i = 0; i < 7; i++) {
-    const c = p + i, now = listOf(c, w), sp = special(c, w), reg = regular(c, w);
-    if (now.includes(id)) {
-      if (done(c, id, w)) { if (!sp) job('weeks', w, {['only_' + c]: now}); }
-      else if (sp) job('weeks', w, {['only_' + c]: drop(sp)});
-    }
-    if (reg.includes(id)) job('plans', w, {[c]: drop(reg)});
-    for (const k in S.plans) if (k > w && S.plans[k][c]?.includes?.(id)) job('plans', k, {[c]: drop(S.plans[k][c])});
-    for (const k in S.weeks) if (k > w && special(c, k)?.includes(id)) job('weeks', k, {['only_' + c]: drop(special(c, k))});
+  for (const c in want) {
+    const on = want[c], fix = l => on ? [...l, id] : l.filter(i => i !== id), off = l => l.includes(id) !== on;
+    const now = listOf(c, w), sp = special(c, w), reg = regular(c, w);
+    if (!on && now.includes(id) && done(c, id, w)) { if (!sp) job('weeks', w, {['only_' + c]: now}); }
+    else if (sp && off(sp)) job('weeks', w, {['only_' + c]: fix(sp)});
+    if (off(reg)) job('plans', w, {[c]: fix(reg)});
+    for (const k in S.plans) if (k > w && Array.isArray(S.plans[k][c]) && off(S.plans[k][c])) job('plans', k, {[c]: fix(S.plans[k][c])});
+    for (const k in S.weeks) if (k > w && special(c, k) && off(special(c, k))) job('weeks', k, {['only_' + c]: fix(special(c, k))});
   }
+  return {jobs, job};
+}
+const run = (jobs, back) => { for (const [c, d, data, old] of jobs) put(c, d, back ? old : data); };
+const hasIn = (c, id) => regular(c, thisWeek()).includes(id);
+function often(days) {   // [0..6] → 매일, 평일, 주말, 주 3회
+  const k = [...new Set(days)].sort().join('');
+  return !k ? '' : k === '0123456' ? '매일' : k === '01234' ? '평일' : k === '56' ? '주말' : `주 ${k.length}회`;
+}
+const oftenOf = id => often(CELLS.filter(c => hasIn(c, id)).map(c => +c[2]));
+function openDays(btn, id) {
+  const x = S.items[id], on = new Set(CELLS.filter(c => hasIn(c, id)));
+  const SETS = [['매일', [0, 1, 2, 3, 4, 5, 6]], ['평일', [0, 1, 2, 3, 4]], ['주말', [5, 6]]];
+  openPop(btn, {
+    back: btn.id, title: x.name,
+    body: `<p class="nt" id="dn"></p><div id="dg" class="c${colorOf(x)}"></div><p class="nt">이번 주부터 매주 이대로 나와요.</p><button class="btn main" id="ds">저장</button>`,
+    init() {
+      const show = () => {
+        const t = often([...on].map(c => +c[2]));
+        $('dn').innerHTML = t ? `<b class="jua">${t}</b> 하는 과목이에요.` : '하는 요일을 눌러 주세요.';
+        html($('dg'), PARTS.map(([p, name]) => `<div class="dh jua"><span>${name}</span>${SETS.map(([n, ds], k) => `<button id="dq_${p}${k}" data-p="${p}" data-k="${k}" aria-pressed="${DAYS.every((d, i) => on.has(p + i) === ds.includes(i))}">${n}</button>`).join('')}</div><div class="dw jua">${DAYS.map((d, i) => `<button id="dd_${p}${i}" data-c="${p + i}" aria-pressed="${on.has(p + i)}" aria-label="${name} ${d}요일">${d}</button>`).join('')}</div>`).join(''));
+      };
+      show();
+      $('dg').onclick = e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.c) on.has(b.dataset.c) ? on.delete(b.dataset.c) : on.add(b.dataset.c);
+        else {
+          const ds = SETS[b.dataset.k][1], same = b.getAttribute('aria-pressed') === 'true';
+          DAYS.forEach((d, i) => !same && ds.includes(i) ? on.add(b.dataset.p + i) : on.delete(b.dataset.p + i));
+        }
+        show();
+      };
+      $('ds').onclick = () => {
+        const want = {};
+        for (const c of CELLS) if (on.has(c) !== hasIn(c, id)) want[c] = on.has(c);
+        const {jobs} = planJobs(id, want);
+        closePop();
+        if (!jobs.length) return;
+        run(jobs);
+        const t = oftenOf(id);
+        toast(t ? `${x.name}: ${t}로 시간표에 넣었어요.`.replace('매일로', '매일') : `${x.name}을(를) 시간표에서 뺐어요.`, () => run(jobs, true));
+      };
+    },
+    draw() {}
+  });
+}
+/* 하는 책 → 예정. 권 기록은 과목에 남아서 다시 시작하면 이어짐. 시간표는 이번 주부터 빼고, 이미 체크한 칸은 이번 주에만 남김 */
+function toWish(id) {
+  const x = S.items[id], none = {};
+  for (const c of CELLS) none[c] = false;
+  const {jobs, job} = planJobs(id, none);
   const l = Object.entries(S.wish), hitW = l.find(([, y]) => y.item === id) || l.find(([, y]) => y.name === x.name);
   const wid = hitW?.[0] || 'w' + Date.now().toString(36);
   job('items', id, {off: true});
   const wOld = hitW ? {off: !!hitW[1].off, st: hitW[1].st || ''} : {off: true};
-  for (const [c, d, data] of jobs) put(c, d, data);
+  run(jobs);
   put('wish', wid, hitW ? {off: false, st: '', name: x.name, cat: x.cat, item: id} : {name: x.name, cat: x.cat, when: '', vols: volsOf(x), memo: '', link: '', at: Date.now(), st: '', off: false, item: id});
   bookTab = 1; wcat = ''; draw();
-  toast(`'${x.name}'을(를) 예정 워크북으로 돌렸어요.`, () => { for (const [c, d, , old] of jobs) put(c, d, old); put('wish', wid, wOld); bookTab = 0; draw(); });
+  toast(`'${x.name}'을(를) 예정 워크북으로 돌렸어요.`, () => { run(jobs, true); put('wish', wid, wOld); bookTab = 0; draw(); });
 }
 $('wishes').onclick = e => {
   const b = e.target.closest('button');
@@ -737,7 +796,7 @@ $('wishes').onclick = e => {
     const n = x.vols | 0, last = Math.max(0, ...Object.keys(S.items[k]).filter(f => /^[se]_\d+$/.test(f) && S.items[k][f]).map(f => +f.slice(2)));
     if (n && n >= last && n !== volsOf(S.items[k])) put('items', k, {vols: n});
     put('wish', id, {off: true, item: k}); bookTab = 0; draw();
-    toast(`'${x.name}'을(를) 하는 책으로 옮겼어요. 시간표에도 넣을 수 있어요.`, () => { put('items', k, {off: true}); put('wish', id, {off: false}); bookTab = 1; draw(); });
+    toast(`'${x.name}'을(를) 하는 책으로 옮겼어요. 요일 정하기로 시간표에 넣어 보세요.`, () => { put('items', k, {off: true}); put('wish', id, {off: false}); bookTab = 1; draw(); });
   }
 };
 function openFilter(btn) {
@@ -856,7 +915,7 @@ function openEdit(btn, id, first) {   // id가 없으면 새 과목
   let cat = id ? (where(it)[0] ? where(it).join('|') : '') : (opt.find(o => o.v.split('|')[0] === first) || opt[0])?.v || '';
   openPop(btn, {
     back: btn.id, title: id ? '과목 고치기' : '과목 추가',
-    body: `<input class="in" id="en" maxlength="30" autocomplete="off" aria-label="과목 이름" placeholder="과목이나 책 이름"><button class="in dd" id="ec" aria-expanded="false"><span></span>▾</button><div id="edd" hidden><input class="in" id="eq" autocomplete="off" placeholder="카테고리 찾기" aria-label="카테고리 찾기"><div class="opts" id="eo"></div></div><label class="fld">몇 권짜리 (정하면 완북 탭에 나와요)<input class="in" id="ev" type="number" inputmode="numeric" min="0" max="60" placeholder="예: 4"></label><div class="row">${id ? '<button class="btn" id="ex">삭제</button>' : ''}<button class="btn main" id="es">${id ? '저장' : '추가'}</button></div>`,
+    body: `<input class="in" id="en" maxlength="30" autocomplete="off" aria-label="과목 이름" placeholder="과목이나 책 이름"><button class="in dd" id="ec" aria-expanded="false"><span></span>▾</button><div id="edd" hidden><input class="in" id="eq" autocomplete="off" placeholder="카테고리 찾기" aria-label="카테고리 찾기"><div class="opts" id="eo"></div></div><label class="fld">몇 권짜리 (정하면 완북 탭에 나와요)<input class="in" id="ev" type="number" inputmode="numeric" min="0" max="60" placeholder="예: 4"></label><button class="btn" id="ek">${id ? '요일 정하기' + (oftenOf(id) ? ' · 지금 ' + oftenOf(id) : '') : '추가하고 요일 정하기'}</button><div class="row">${id ? '<button class="btn" id="ex">삭제</button>' : ''}<button class="btn main" id="es">${id ? '저장' : '추가'}</button></div>`,
     init() {
       $('en').value = it.name; $('ev').value = volsOf(it) || '';
       const label = () => $('ec').firstChild.textContent = opt.find(o => o.v === cat)?.name || (id ? slotName(it) : '카테고리 고르기');
@@ -866,20 +925,22 @@ function openEdit(btn, id, first) {   // id가 없으면 새 과목
       $('ec').onclick = () => { show($('edd').hidden); $('eq').value = ''; opts(); if (!$('edd').hidden && matchMedia('(pointer:fine)').matches) $('eq').focus(); $('pop').scrollTop = 0; const r = $('pop').getBoundingClientRect(); if (r.bottom > innerHeight - 8) $('pop').style.top = Math.max(8, innerHeight - r.height - 8) + 'px'; };
       $('eq').oninput = opts;
       $('eo').onclick = e => { const b = e.target.closest('button'); if (b) { cat = b.dataset.c; label(); show(false); } };
-      const save = () => {
+      const save = days => {
+        const then = k => { closePop(); if (days === true) openDays($('e_' + k) || btn, k); };
         const name = $('en').value.trim(), vols = Math.max(0, Math.min(60, Math.floor(+$('ev').value) || 0));
         if (!name) return toast('이름을 적어 주세요.');
         if (!id) {
           if (active().some(([, x]) => x.name === name)) return toast('같은 이름이 이미 있어요.');
           const k = newItem(name, cat);
           if (vols && !volsOf(S.items[k])) put('items', k, {vols});
-          return closePop();
+          return then(k);
         }
         if (Object.entries(S.items).some(([k, x]) => k !== id && !x.off && x.name === name)) return toast('같은 이름이 이미 있어요.');
         for (let n = vols + 1; n <= volsOf(it); n++) if (it['s_' + n] || it['e_' + n]) return toast(`${n}권에 적은 날짜가 있어서 권수를 줄일 수 없어요.`);
-        put('items', id, vols !== volsOf(it) ? {name, cat, vols} : {name, cat}); closePop();
+        put('items', id, vols !== volsOf(it) ? {name, cat, vols} : {name, cat}); then(id);
       };
-      $('es').onclick = save;
+      $('es').onclick = () => save();
+      $('ek').onclick = () => save(true);
       $('en').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) save(); };
       if (!id) $('en').focus({preventScroll: true});
       else $('ex').onclick = () => {
