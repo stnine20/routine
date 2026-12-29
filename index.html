@@ -81,8 +81,9 @@ h1{word-break:keep-all}
 <div><h1 id="title">주간 루틴표</h1><button id="age" class="jua"></button><p id="talk" hidden></p></div>
 <div class="tabs" role="tablist">
 <button class="tab" role="tab" id="tab-week" aria-selected="true">시간표</button>
+<button class="tab" role="tab" id="tab-month" aria-selected="false">월간</button>
+<button class="tab" role="tab" id="tab-list" aria-selected="false">과목</button>
 <button class="tab" role="tab" id="tab-book" aria-selected="false">완북</button>
-<button class="tab" role="tab" id="tab-list" aria-selected="false">과목 리스트</button>
 <button class="tab" role="tab" id="tab-me" aria-selected="false">내 정보</button>
 </div>
 </header>
@@ -176,6 +177,35 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:12px 0 18px}d
 .fld{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;color:var(--soft);font-size:15px}.fld .in{color:var(--ink)}
 .it em{display:block;font:normal 13px "Gowun Dodum",sans-serif;opacity:.9}
 </style>
+<style>
+#month .card{max-width:760px;margin-inline:auto}
+.mh{display:flex;align-items:center;justify-content:center;gap:10px}.mh .btn{width:44px;padding:0;border-radius:50%;box-shadow:none;font-size:22px}
+#mt{font-size:24px;min-width:150px;text-align:center}
+#ms{text-align:center;font-size:18px;color:#c93a70;margin:6px 0 12px}
+#cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+#cal>span{text-align:center;font-size:16px;border-radius:12px;background:var(--d);padding:3px 0}
+.dy{position:relative;border:0;border-radius:16px;background:#f7f8fb;height:76px;padding:4px 0 0;display:flex;flex-direction:column;align-items:center;font-size:14px;line-height:1.2}
+.dy.some{background:#fff1f6}.dy.all{background:#ffd3e1}
+.dy.now{outline:2px dashed var(--pink);outline-offset:-2px}
+.dy[aria-pressed=true]{outline:3px solid var(--sky);outline-offset:-2px}
+.dy>svg{width:36px;height:43px;margin-top:4px}
+.dy>b{display:grid;place-items:center;min-width:38px;height:30px;margin-top:9px;border-radius:99px;background:#ffc3d8;font:16px Jua,sans-serif;color:#8d2450}
+.dy>i{position:absolute;right:4px;top:4px;width:15px;height:18px;border-radius:2px 5px 5px 2px;background:var(--c1);box-shadow:inset 3px 0 0 #0000002e}
+#month h2{padding:0;background:none;color:var(--ink);font-size:21px;margin-bottom:10px}
+.pt{font-size:16px;color:var(--soft);margin:10px 0 6px}
+.dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:0 8px}.dl .it{flex-direction:row;text-align:left;font-size:16px;padding:5px 9px 5px 7px;gap:7px}
+.fb{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:16px}.fb i{width:15px;height:18px;border-radius:2px 5px 5px 2px;background:var(--c1);flex:none}
+.br{display:grid;grid-template-columns:7em minmax(0,1fr) 3em;gap:10px;align-items:center;margin:8px 0;line-height:1.25}
+.br>span:first-child{overflow-wrap:anywhere;word-break:keep-all}
+.br div{height:18px;border-radius:99px;background:var(--chip);overflow:hidden}.br div i{display:block;height:100%;border-radius:99px;background:var(--c1)}
+.br>b{font:17px Jua,sans-serif;text-align:right}
+@media(max-width:699px){#month .card{padding:14px 10px}#cal{gap:4px}.dy{height:68px;border-radius:13px}.dy>svg{width:32px;height:38px}.dy>b{min-width:32px;font-size:15px}.dy>i{width:20px;height:9px;right:auto;left:calc(50% - 10px);top:auto;bottom:3px;border-radius:2px 4px 4px 2px}}
+</style>
+<main id="month" hidden>
+<section class="card"><div class="mh"><button class="btn" id="mp" aria-label="지난달">‹</button><div id="mt" class="jua"></div><button class="btn" id="mn" aria-label="다음 달">›</button></div><p id="ms" class="jua"></p><div id="cal"></div></section>
+<section class="card" id="dayc"><h2 id="dt"></h2><div id="dl"></div></section>
+<section class="card"><h2 id="bt"></h2><div id="bars"></div></section>
+</main>
 <main id="book" hidden><div id="books"></div></main>
 <main id="me" hidden><section class="card"><h2>우리 아이</h2><form id="kid" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:10px"><label class="fld">이름이나 별명<input class="in" id="kname" maxlength="12" autocomplete="off"></label><label class="fld">생일 (개월수를 자동으로 계산해요)<input class="in" id="kbd" type="date"></label><button class="btn main">저장</button></form></section><section class="card"><h2>내 정보</h2><dl><dt>닉네임</dt><dd id="meName"></dd><dt>아이디</dt><dd id="meId"></dd><dt>저장 상태</dt><dd id="sync"></dd></dl><button class="btn" id="logout">로그아웃</button></section></main>
 </div>
@@ -319,7 +349,7 @@ function regular(cell, w) {
 }
 const special = (cell, w) => { const o = S.weeks[w]?.['only_' + cell]; return Array.isArray(o) ? o : null; };
 const listOf = (cell, w = week) => (special(cell, w) || regular(cell, w)).filter(id => S.items[id]);
-const done = (cell, id) => S.weeks[week]?.[cell + '_' + id] === true;
+const done = (cell, id, w = week) => S.weeks[w]?.[cell + '_' + id] === true;
 /* 과목의 cat은 '카테고리|세부' 한 줄 (예: math|연산) */
 function cats() {
   const o = {};
@@ -372,10 +402,10 @@ function html(el, s) {   // 다시 그려도 누르던 버튼에 초점 유지
 }
 function draw() {
   if (!me) return;
-  $('week').hidden = tab !== 'week'; $('list').hidden = tab !== 'list'; $('me').hidden = tab !== 'me'; $('book').hidden = tab !== 'book';
+  $('week').hidden = tab !== 'week'; $('list').hidden = tab !== 'list'; $('me').hidden = tab !== 'me'; $('book').hidden = tab !== 'book'; $('month').hidden = tab !== 'month';
   drawKid();
-  for (const t of ['week', 'book', 'list', 'me']) $('tab-' + t).setAttribute('aria-selected', t === tab);
-  if (tab === 'week') drawWeek(); else { talk(); if (tab === 'list') drawList(); if (tab === 'book') drawBooks(); }
+  for (const t of ['week', 'month', 'list', 'book', 'me']) $('tab-' + t).setAttribute('aria-selected', t === tab);
+  if (tab === 'week') drawWeek(); else { talk(); if (tab === 'list') drawList(); if (tab === 'book') drawBooks(); if (tab === 'month') drawMonth(); }
   if (pop) pop.draw();
 }
 function drawWeek() {
@@ -426,6 +456,64 @@ $('kid').onsubmit = e => {
   put('kid', 'main', {name, bd}); toast('저장했어요.');
 };
 
+/* ---------- 월간 ---------- */
+let mon = key(new Date()).slice(0, 7), sel = key(new Date());
+/* 그날 할 일 전부. 시간표에서 뺐어도 이미 체크한 것은 남김 */
+function dayItems(k) {
+  const d = plus(k, 0), w = mondayOf(d), i = (d.getDay() + 6) % 7;
+  return PARTS.flatMap(([p, part]) => {
+    const c = p + i, l = [...listOf(c, w)];
+    for (const f in S.weeks[w] || {}) if (f.startsWith(c + '_') && S.weeks[w][f] === true) { const id = f.slice(c.length + 1); if (S.items[id] && !l.includes(id)) l.push(id); }
+    return l.map(id => ({id, cell: c, part, w, ok: done(c, id, w)}));
+  });
+}
+function finished() {   // 날짜별로 완북한 권
+  const o = {};
+  for (const id in S.items) for (const f in S.items[id]) if (f.startsWith('e_') && S.items[id][f] && +f.slice(2) <= volsOf(S.items[id])) (o[S.items[id][f]] ??= []).push({id, v: f.slice(2)});
+  return o;
+}
+function drawMonth() {
+  const [y, m] = mon.split('-').map(Number), n = new Date(y, m, 0).getDate(), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const today = key(new Date()), fin = finished(), count = {};
+  let full = 0, vols = 0, h = DAYS.map((d, i) => `<span class="jua d${i}">${d}</span>`).join('') + '<div></div>'.repeat(lead);
+  for (let d = 1; d <= n; d++) {
+    const k = `${mon}-${pad(d)}`, l = dayItems(k), ok = l.filter(x => x.ok).length, all = l.length && ok === l.length, books = fin[k] || [];
+    for (const x of l) if (x.ok) count[x.id] = (count[x.id] || 0) + 1;
+    if (all) full++;
+    vols += books.length;
+    h += `<button class="dy${all ? ' all' : ok ? ' some' : ''}${k === today ? ' now' : ''}" id="d_${k}" data-k="${k}" aria-pressed="${k === sel}" aria-label="${m}월 ${d}일, ${l.length}개 중 ${ok}개 했어요${books.length ? `, 완북 ${books.length}권` : ''}">${d}${books.length ? `<i class="c${colorOf(S.items[books[0].id])}"></i>` : ''}${all ? '<svg aria-hidden="true"><use href="#face"/></svg>' : ok ? `<b>${ok}/${l.length}</b>` : ''}</button>`;
+  }
+  $('mt').textContent = `${y}년 ${m}월`;
+  $('ms').textContent = `다 한 날 ${full}일 · 완북 ${vols}권`;
+  html($('cal'), h);
+  $('dayc').hidden = !sel.startsWith(mon);
+  if (!$('dayc').hidden) {
+    const l = dayItems(sel), d = plus(sel, 0);
+    $('dt').textContent = `${m}월 ${d.getDate()}일 ${DAYS[(d.getDay() + 6) % 7]}요일`;
+    html($('dl'), (PARTS.map(([, part]) => {
+      const g = l.filter(x => x.part === part);
+      return g.length ? `<p class="pt jua">${part}</p><div class="dl">${g.map(x => `<button class="it c${colorOf(S.items[x.id])}" id="t_${x.cell}_${esc(x.id)}" data-cell="${x.cell}" data-w="${x.w}" data-id="${esc(x.id)}" aria-pressed="${x.ok}"><i><svg aria-hidden="true"><use href="#face"/></svg></i><span>${esc(S.items[x.id].name)}</span></button>`).join('')}</div>` : '';
+    }).join('') || '<p class="none">이날은 넣은 과목이 없어요.</p>') +
+      (fin[sel] || []).map(b => `<p class="fb jua c${colorOf(S.items[b.id])}"><i></i>${esc(S.items[b.id].name)} ${esc(b.v)}권 완북!</p>`).join(''));
+  }
+  const bars = Object.entries(count).sort((a, b) => b[1] - a[1] || (S.items[a[0]].at || 0) - (S.items[b[0]].at || 0)), top = bars[0]?.[1] || 1;
+  $('bt').textContent = `${m}월에 몇 번 했을까요?`;
+  $('bars').innerHTML = bars.map(([id, c]) => `<div class="br c${colorOf(S.items[id])}"><span>${esc(S.items[id].name)}</span><div><i style="width:${c / top * 100}%"></i></div><b>${c}번</b></div>`).join('') || '<p class="none">이달에 체크한 과목이 아직 없어요.</p>';
+}
+const goMonth = n => {
+  const [y, m] = mon.split('-').map(Number), t = key(new Date());
+  mon = key(new Date(y, m - 1 + n, 1)).slice(0, 7);
+  sel = t.startsWith(mon) ? t : '';
+  draw();
+};
+$('mp').onclick = () => goMonth(-1);
+$('mn').onclick = () => goMonth(1);
+$('cal').onclick = e => { const b = e.target.closest('.dy'); if (b) { sel = b.dataset.k; draw(); $('dayc').scrollIntoView({block: 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}); } };
+$('dl').onclick = e => {
+  const b = e.target.closest('.it');
+  if (b) put('weeks', b.dataset.w, {[b.dataset.cell + '_' + b.dataset.id]: b.getAttribute('aria-pressed') !== 'true'});
+};
+
 /* ---------- 완북: 권마다 시작한 날과 끝낸 날 ---------- */
 const volsOf = x => Math.max(0, Math.min(60, x.vols | 0));
 const nowVol = x => { for (let n = 1; n <= volsOf(x); n++) if (x['s_' + n] && !x['e_' + n]) return n; return 0; };
@@ -444,7 +532,7 @@ function drawBooks() {
     return `<section class="card c${colorOf(x)}"><div class="bh"><h2>${esc(x.name)}<small>${esc(slotName(x))}</small></h2><div class="step jua"><button id="m_${I}" data-id="${I}" data-n="-1" aria-label="한 권 줄이기">−</button><span>${n ? `${fin}/${n}권` : '0권'}</span><button id="p_${I}" data-id="${I}" data-n="1" aria-label="한 권 늘리기">+</button></div></div>` +
       (n ? `<div class="vols">${tiles}</div>` : '<p class="none" style="flex:1;margin:0">몇 권짜리인지 + 를 눌러 정해 주세요.</p>') +
       (now ? `<button class="btn go" id="g_${I}" data-id="${I}" data-go="e_${now}">${now}권 완북!</button>` : next ? `<button class="btn go" id="g_${I}" data-id="${I}" data-go="s_${next}">${next}권 오늘 시작</button>` : n ? '<p class="fin jua">모두 완북! 참 잘했어요!</p>' : '') + '</section>';
-  }).join('') || '<p class="none">과목 리스트의 수학·영어·한글에 적은 책이 여기 나와요.</p>');
+  }).join('') || '<p class="none">과목 탭의 수학·영어·한글에 적은 책이 여기 나와요.</p>');
 }
 $('books').onclick = e => {
   const b = e.target.closest('button');
@@ -676,7 +764,7 @@ const go = w => { closePop(); week = w; draw(); };
 $('prev').onclick = () => go(key(plus(week, -7)));
 $('next').onclick = () => go(key(plus(week, 7)));
 $('now').onclick = () => go(thisWeek());
-for (const t of ['week', 'book', 'list', 'me']) $('tab-' + t).onclick = () => { closePop(); tab = t; draw(); };
+for (const t of ['week', 'month', 'list', 'book', 'me']) $('tab-' + t).onclick = () => { closePop(); tab = t; draw(); };
 addEventListener('pointerdown', e => { if (pop && !e.target.closest('#pop,#toast')) closePop(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
 let day = key(new Date());
@@ -684,6 +772,7 @@ document.addEventListener('visibilitychange', () => {   // 다음 날·다음 �
   const d = key(new Date());
   if (document.hidden || d === day) return;
   if (week === mondayOf(plus(day, 0))) week = thisWeek();
+  if (sel === day) { sel = d; mon = d.slice(0, 7); }
   day = d; draw();
 });
 
