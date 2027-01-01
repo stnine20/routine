@@ -541,7 +541,7 @@ function drawKid() {
   $('age').textContent = m >= 0 ? (m < 24 ? `${m}개월` : `만 ${Math.floor(m / 12)}세 · ${m}개월`) : k.name ? '생일 적기' : '아이 이름과 생일 적기';
   if (!$('kid').contains(document.activeElement)) { $('kname').value = k.name || ''; $('kbd').value = k.bd || ''; }
 }
-$('age').onclick = () => { closePop(); tab = 'me'; draw(); };
+$('age').onclick = () => { closePop(); tab = 'me'; draw(); scrollTo(0, 0); };
 $('kid').onsubmit = e => {
   e.preventDefault();
   const name = $('kname').value.trim(), bd = $('kbd').value;
@@ -1128,7 +1128,7 @@ const go = w => { closePop(); week = w; draw(); };
 $('prev').onclick = () => go(key(plus(week, -7)));
 $('next').onclick = () => go(key(plus(week, 7)));
 $('now').onclick = () => go(thisWeek());
-for (const t of ['week', 'month', 'list', 'book', 'me']) $('tab-' + t).onclick = () => { closePop(); tab = t; draw(); };
+for (const t of ['week', 'month', 'list', 'book', 'me']) $('tab-' + t).onclick = () => { closePop(); tab = t; draw(); scrollTo(0, 0); };
 addEventListener('pointerdown', e => { if (pop && !e.target.closest('#pop,#toast')) closePop(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
 let day = key(new Date());
@@ -1207,7 +1207,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden || di
 addEventListener('online', sync);
 setInterval(() => { if (!document.hidden && !pop) sync(); }, 60000);
 /* 새 버전이 올라오면 알아서 새로 엶. 창이 열려 있거나 저장 중이면 미루고, 버전마다 한 번만 */
-const VER = 'routine-v23';
+const VER = 'routine-v24';
 async function fresh() {
   if (document.hidden || pop || dirty || busy) return;
   try {
